@@ -62,6 +62,11 @@ const TR_ID = {
  "A 1963 coin from the bonang. +100 score.": "Koin tahun 1963 dari bonang. +100 skor.",
  "The Last Guesthouse — a one-room escape. Three locks. One clue in plain sight.": "Kabur dari satu kamar losmen tua. Tiga gembok. Satu petunjuk di depan mata.",
  "3 LOCKS": "3 GEMBOK",
+  "FIRST-PERSON 3D": "3D ORANG PERTAMA",
+  "5 JOURNAL PAGES": "5 HALAMAN JURNAL",
+  "ONE ROOM. THREE LOCKS. NO WAY BACK.": "SATU KAMAR. TIGA GEMBOK. TAK ADA JALAN PULANG.",
+  "13 numbers on the clock. One way out before 13:00.": "13 angka di jam. Satu jalan keluar sebelum 13:00.",
+  "JOURNAL": "JURNAL",
  "10 PUZZLES": "10 TEKA-TEKI",
  "KEYPAD + DIAL SAFE": "KEYPAD + BRANKAS DIAL",
  "2 ENDINGS": "2 AKHIRAN",
@@ -71,6 +76,20 @@ const TR_ID = {
  "NEW GAME": "MULAI BARU",
  "AUTOSAVE": "SIMPAN OTOMATIS",
  "HORROR AUDIO": "AUDIO HOROR",
+ "13 numbers. 3 locks. One way out before 13:00.": "13 angka. 3 gembok. Satu jalan keluar sebelum 13:00.",
+ "CASE FILE": "BERKAS KASUS",
+ "◀  DRAG to look around  ▶    ·    TAP objects to interact": "◀  GESER buat lihat sekeliling  ▶    ·    KETUK benda buat interaksi",
+ "Clues you have found — the room remembers.": "Petunjuk yang sudah kamu temukan — kamar ini mengingat.",
+ "??? — not found yet": "??? — belum ditemukan",
+ "The crooked painting hides a rusty key.": "Lukisan miring menyembunyikan kunci berkarat.",
+ "Photo: Sari & Bimo, 1963 — clock at 7:13, she was 21.": "Foto: Sari & Bimo, 1963 — jam 7:13, umurnya 21.",
+ "Burnt note: bonang rain song 5-3-4-1-2.": "Catatan terbakar: lagu hujan bonang 5-3-4-1-2.",
+ "Mirror, in lipstick, backwards: 1963.": "Cermin, pakai lipstik, terbalik: 1963.",
+ "The 13-number clock, set to 7:13, guards the dial handle.": "Jam 13 angka, diatur 7:13, menjaga gagang dial.",
+ "Safe code: 7 · 13 · 21 — hour, room, her age.": "Kode brankas: 7 · 13 · 21 — jam, kamar, umurnya.",
+ "Brass key + keris pusaka inside the safe.": "Kunci kuningan + keris pusaka di dalam brankas.",
+ "Rain song played — a 1963 coin from the bonang.": "Lagu hujan dimainkan — koin 1963 dari bonang.",
+ "•  CASE FILE (top right, or C) collects every clue.": "•  BERKAS KASUS (kanan atas, atau C) mengumpulkan petunjuk.",
  "Saved ✓": "Tersimpan ✓",
  "Start over?": "Mulai dari awal?",
  "Your saved progress in Room 13 will be erased.": "Progres tersimpanmu di Kamar 13 akan dihapus.",
@@ -333,8 +352,8 @@ function freshState() {
     gamelanSeq: [],
     narration: 'Rain hammers the roof of the old losmen. The door of Room 13 is locked — keypad, chain and padlock. The wall clock has thirteen numbers, and it is ticking toward 13:00. Find a way out.',
     objective: 'Search the room. Something here is hiding in plain sight.',
-    ending: null, score: 0,
-    hover: null, shotGlow: [], freeze: false,
+    ending: null, score: 0, journal: [],
+    hover: null, shotGlow: [], freeze: false, tutorial: 0,
     anim: { paint: 0, drawer: 0, chainFall: 1, doorOpen: 0, bars: 0, dialDisp: 0, clockSpin: 0, kentongan: 0 },
     particles: [], flyers: [], ripples: [], shake: 0,
     flash: 0, nextBolt: 5 + Math.random() * 6, story: null, pendingStory: null, lastClick: { x: 640, y: 300 },
@@ -354,7 +373,7 @@ let confirmAction = null;      // 'newgame' | 'restart' while confirm dialog is 
 let lastAutoSaveAt = 0;
 
 function saveHasProgress() {
-  return S.inventory.length > 0 || S.hintsUsed > 0 ||
+  return S.inventory.length > 0 || S.hintsUsed > 0 || (S.journal && S.journal.length > 0) ||
     Object.values(S.flags).some(v => v === true || (typeof v === 'number' && v > 0));
 }
 function saveGame(flash) {
@@ -366,7 +385,7 @@ function saveGame(flash) {
     elapsed: S.elapsed, hintsUsed: S.hintsUsed, hintLevel: S.hintLevel,
     clockH: S.clockH, clockM: S.clockM,
     dial: S.dial, dialSlots: S.dialSlots.slice(), gamelanSeq: S.gamelanSeq.slice(),
-    knocks: S.knocks || 0,
+    knocks: S.knocks || 0, journal: (S.journal || []).slice(),
     narration: S.narration, objective: S.objective,
     lang: LANG, muted: AudioSys.muted,
     cam: { yaw: CAM.yaw, pitch: CAM.pitch },
@@ -406,6 +425,7 @@ function restoreSave(data) {
   S.dial = data.dial || 0; S.dialSlots = Array.isArray(data.dialSlots) ? data.dialSlots.slice() : [];
   S.gamelanSeq = Array.isArray(data.gamelanSeq) ? data.gamelanSeq.slice() : [];
   S.knocks = data.knocks || 0;
+  S.journal = Array.isArray(data.journal) ? data.journal.slice() : [];
   S.narration = data.narration || S.narration;
   if (data.cam) { CAM.yaw = data.cam.yaw; CAM.pitch = data.cam.pitch; }
   // snap animations to the restored state instead of replaying them
@@ -1516,7 +1536,7 @@ function drawRoom() {
   }
   // vignette + grain
   const v = ctx.createRadialGradient(640, 260, 340, 640, 260, 880);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.40)');
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.30)');
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, 520);
   resetSeed(500 + Math.floor(S.t * 8) % 40); ctx.save();
   ctx.fillStyle = 'rgba(255,240,215,0.045)';
@@ -1639,7 +1659,8 @@ function drawInventory() {
   text('TIME  ' + fmtTime(S.elapsed), bx + 16, 690, 17, '#ffe9b8', 'left', undefined, 'bold');
   text('hints used: ' + S.hintsUsed, bx + 150, 690, 13.5, 'rgba(240,226,196,0.8)', 'left');
   const locks = [S.flags.keypadDone, S.flags.chainOff, S.flags.safeOpen];
-  text('LOCKS', bx + 320, 675, 10.5, 'rgba(216,178,94,0.85)', 'left', undefined, 'bold');
+  text('LOCKS ' + locks.filter(Boolean).length + '/3', bx + 320, 675, 11.5, 'rgba(216,178,94,0.95)', 'left', undefined, 'bold');
+  text('JOURNAL ' + (S.journal ? S.journal.length : 0) + '/5', bx + 320, 710, 11.5, 'rgba(159,232,255,0.95)', 'left', undefined, 'bold');
   locks.forEach((open, i) => {
     const lx = bx + 322 + i * 50, ly = 692;
     ctx.strokeStyle = open ? '#51e07a' : '#e05151'; ctx.lineWidth = 3;
@@ -1668,22 +1689,27 @@ function drawTitle() {
   try { ctx.letterSpacing = '6px'; } catch (e) {}
   const tg = ctx.createLinearGradient(0, 60, 0, 170);
   tg.addColorStop(0, '#ffeeb8'); tg.addColorStop(0.55, '#e8b84d'); tg.addColorStop(1, '#b07f26');
-  text('KAMAR 13', 644, 126, 128, 'rgba(20,8,2,0.9)', 'center', undefined, 'bold');
-  text('KAMAR 13', 640, 122, 128, tg, 'center', undefined, 'bold');
+  ctx.shadowColor = 'rgba(180,20,20,0.55)'; ctx.shadowBlur = 34;
+  text('KAMAR ', 462, 122, 132, tg, 'center', undefined, 'bold');
+  const rg = ctx.createLinearGradient(0, 40, 0, 140);
+  rg.addColorStop(0, '#ffb3a0'); rg.addColorStop(0.5, '#e83a2a'); rg.addColorStop(1, '#8f1208');
+  text('13', 836, 122, 152, rg, 'center', undefined, 'bold');
+  ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 10;
   try { ctx.letterSpacing = '10px'; } catch (e) {}
   text('LOSMEN TERAKHIR', 640, 196, 33, '#f0e2c4', 'center', undefined, 'bold');
   try { ctx.letterSpacing = '0px'; } catch (e) {}
   ctx.shadowBlur = 8;
-  text('The Last Guesthouse — a one-room escape. Three locks. One clue in plain sight.', 640, 234, 19, '#ffe9b8', 'center');
+  text('ONE ROOM. THREE LOCKS. NO WAY BACK.', 640, 230, 22, '#ffd76a', 'center', undefined, 'bold');
+  text('13 numbers on the clock. One way out before 13:00.', 640, 254, 16.5, '#ffe9b8', 'center');
   ctx.restore();
   // feature chips
-  const chips = ['3D ROOM', '3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', 'AUTOSAVE', 'HORROR AUDIO', 'ID/EN'];
-  let totalW = 0; const widths = chips.map(c => { ctx.font = 'bold 14px Georgia, serif'; const w = ctx.measureText(tr(c)).width + 30; totalW += w + 12; return w; });
+  const chips = ['FIRST-PERSON 3D', '3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', '5 JOURNAL PAGES'];
+  let totalW = 0; const widths = chips.map(c => { ctx.font = 'bold 16px Georgia, serif'; const w = ctx.measureText(tr(c)).width + 34; totalW += w + 12; return w; });
   let cx = 640 - (totalW - 12) / 2;
   chips.forEach((c, i) => {
-    ctx.fillStyle = 'rgba(20,12,4,0.72)'; rr(cx, 256, widths[i], 30, 15); ctx.fill();
-    ctx.strokeStyle = 'rgba(216,178,94,0.8)'; ctx.lineWidth = 1.5; rr(cx, 256, widths[i], 30, 15); ctx.stroke();
-    text(c, cx + widths[i] / 2, 272, 14, '#ffe9b8', 'center', undefined, 'bold');
+    ctx.fillStyle = 'rgba(20,12,4,0.78)'; rr(cx, 270, widths[i], 34, 17); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,215,106,0.9)'; ctx.lineWidth = 1.8; rr(cx, 270, widths[i], 34, 17); ctx.stroke();
+    text(c, cx + widths[i] / 2, 288, 16, '#ffe9b8', 'center', undefined, 'bold');
     cx += widths[i] + 12;
   });
   if (saveCache) {
@@ -1693,11 +1719,11 @@ function drawTitle() {
     drawButton(400, 388, 220, 42, 'newgame', 'NEW GAME', '#4a2020', 16);
     drawButton(660, 388, 220, 42, 'help', 'HOW TO PLAY', '#3a2c1c', 16);
   } else {
-    drawButton(500, 308, 280, 56, 'start', '▶  START ESCAPE', '#7a4a16', 21);
-    drawButton(545, 378, 190, 40, 'help', 'HOW TO PLAY', '#3a2c1c', 15);
+    drawButton(490, 320, 300, 58, 'start', '▶  START ESCAPE', '#8a1a10', 22);
+    drawButton(545, 390, 190, 40, 'help', 'HOW TO PLAY', '#3a2c1c', 15);
   }
-  text('Drag to look around · tap objects to interact', 640, 442, 15.5, '#ffe9b8', 'center', undefined, 'bold');
-  text('by Nusa Creative Network', 640, 468, 13.5, 'rgba(255,233,184,0.8)', 'center');
+  text('Drag to look around · tap objects · autosave · horror audio · EN/ID', 640, 450, 15.5, '#ffe9b8', 'center', undefined, 'bold');
+  text('by Nusa Creative Network', 640, 474, 13.5, 'rgba(255,233,184,0.85)', 'center');
 }
 
 function panel(x, y, w, h, title) {
@@ -1868,6 +1894,34 @@ function drawNoteOverlay() {
   ctx.restore();
 }
 
+function drawCaseFileOverlay() {
+  const f = S.flags;
+  panel(742, 56, 500, 452, 'CASE FILE');
+  text('Clues you have found — the room remembers.', 992, 118, 14.5, 'rgba(240,226,196,0.85)', 'center');
+  const clues = [
+    [f.rustyKeyTaken, 'The crooked painting hides a rusty key.'],
+    [f.photoSeen, 'Photo: Sari & Bimo, 1963 — clock at 7:13, she was 21.'],
+    [f.noteTaken, 'Burnt note: bonang rain song 5-3-4-1-2.'],
+    [f.mirrorSeen, 'Mirror, in lipstick, backwards: 1963.'],
+    [f.clockSolved, 'The 13-number clock, set to 7:13, guards the dial handle.'],
+    [f.handleTaken, 'Safe code: 7 · 13 · 21 — hour, room, her age.'],
+    [f.safeOpen, 'Brass key + keris pusaka inside the safe.'],
+    [f.gamelanDone, 'Rain song played — a 1963 coin from the bonang.'],
+  ];
+  clues.forEach(([found, line], i) => {
+    const y = 152 + i * 42;
+    ctx.fillStyle = found ? 'rgba(255,226,170,0.10)' : 'rgba(0,0,0,0.25)';
+    rr(770, y - 18, 444, 36, 8); ctx.fill();
+    ctx.strokeStyle = found ? 'rgba(255,215,106,0.65)' : 'rgba(201,162,77,0.25)';
+    ctx.lineWidth = 1.3; rr(770, y - 18, 444, 36, 8); ctx.stroke();
+    text(found ? '✓' : '?', 792, y + 1, 17, found ? '#51e07a' : 'rgba(240,226,196,0.45)', 'center', undefined, 'bold');
+    wrapText(found ? line : '??? — not found yet', 816, y - 6, 388, 16, 14.5,
+      found ? '#f0e2c4' : 'rgba(240,226,196,0.45)');
+  });
+  const foundN = clues.filter(c => c[0]).length;
+  text(foundN + ' / ' + clues.length + ' clues · JOURNAL ' + (S.journal ? S.journal.length : 0) + '/5 pages', 992, 492, 15, '#ffd76a', 'center', undefined, 'bold');
+}
+
 function drawHelpOverlay() {
   panel(390, 70, 500, 442, 'HOW TO PLAY');
   const lines = [
@@ -1883,7 +1937,8 @@ function drawHelpOverlay() {
     '    a nudge to the full answer. Hints cost score.',
     '•  Escape through the door for the best ending…',
     '    or pry the window bars and slip into the rain.',
-    '•  Keys: H hint · M mute · Esc close · digits on keypad.',
+    '•  CASE FILE (top right, or C) collects every clue.',
+    '•  Keys: H hint · C case file · M mute · Esc close.',
   ];
   lines.forEach((l, i) => text(l, 440, 146 + i * 25.5, 16, '#f0e2c4', 'left'));
 }
@@ -1952,9 +2007,27 @@ function currentStep() {
 }
 function refreshObjective() { S.objective = STEPS[currentStep()].obj; S.hintLevel = 0; }
 
+
+/* ---------- Sari's journal: 5 hidden pages, +25 score each ---------- */
+const JOURNAL_PAGES = {
+  calendar: ['JOURNAL PAGE 1/5', '“13 December 1963. Bimo says Room 13 is only a number. Then why does the clock in here have thirteen hours?” — Sari'],
+  radio: ['JOURNAL PAGE 2/5', '“The radio plays the rain-song even unplugged: 5-3-4-1-2. Mother hummed it when the roof leaked. The bonang remembers.” — Sari'],
+  teapot: ['JOURNAL PAGE 3/5', '“He brings tea at 7:13 every night and never knocks. I set the clock to that minute so the room itself would remember him.” — Sari'],
+  bed: ['JOURNAL PAGE 4/5', '“Under the pillow I keep nothing. Under the bed, Bimo keeps his crowbar. If the door betrays me, the window will not.” — Sari'],
+  rug: ['JOURNAL PAGE 5/5', '“If you are reading this, you found all five. The year is in the mirror, the hour in the photo, my age in the safe. Come out the front door — for me.” — Sari, 21'],
+};
+function findJournal(id) {
+  if (!JOURNAL_PAGES[id] || (S.journal || []).includes(id)) return false;
+  S.journal = S.journal || []; S.journal.push(id);
+  AudioSys.pickup(); burst(S.lastClick.x, S.lastClick.y, '#9fe8ff', 26);
+  showStory(JOURNAL_PAGES[id][0] + '  ·  +25', JOURNAL_PAGES[id][1]);
+  say('A torn journal page (' + S.journal.length + '/5). Sari was here. She left her story in pieces.');
+  return true;
+}
+
 function finishEnding(kind) {
   const base = kind === 'door' ? 1200 : 700;
-  const bonus = (has('keris') ? 150 : 0) + (has('coin') ? 100 : 0);
+  const bonus = (has('keris') ? 150 : 0) + (has('coin') ? 100 : 0) + (S.journal ? S.journal.length * 25 : 0);
   const timePen = Math.floor(S.elapsed / 2), hintPen = S.hintsUsed * 40;
   S.score = Math.max(100, base + bonus - timePen - hintPen);
   S.breakdown = { base, bonus, timePen, hintPen };
@@ -2075,7 +2148,7 @@ function doHotspotInner(id) {
       else say('Your reflection, pale in the dark. Something is written on the glass — you need light.');
       break;
     case 'calendar':
-      say('A 1963 calendar, frozen in December. The 13th is circled in red, again and again, until the paper tore.');
+      if (!findJournal('calendar')) say('A 1963 calendar, frozen in December. The 13th is circled in red, again and again, until the paper tore.');
       break;
     case 'kentongan':
       AudioSys.knock();
@@ -2099,14 +2172,14 @@ function doHotspotInner(id) {
         say('Taken: Crowbar, from the dust under the bed. Window bars fear this thing.');
       } else say('Dust, a lost sandal, and darkness. Nothing else under the bed.');
       break;
-    case 'bed': say('A teak bed with a batik blanket. Someone slept here in 1963 and never really left. The pillow hides only dust.'); break;
-    case 'teapot': say(f.lampLit ? 'The enamel teapot is still warm. Someone made tea here recently. Someone… or something.' : 'A cold enamel teapot and one cup.'); break;
+    case 'bed': if (!findJournal('bed')) say('A teak bed with a batik blanket. Someone slept here in 1963 and never really left. The pillow hides only dust.'); break;
+    case 'teapot': if (!findJournal('teapot')) say(f.lampLit ? 'The enamel teapot is still warm. Someone made tea here recently. Someone… or something.' : 'A cold enamel teapot and one cup.'); break;
     case 'radio':
       AudioSys.noiseBurst(0.7, 1800, 0.05);
-      say('Static, then — faintly — a gamelan broadcast from 1963, playing five notes over and over. It fades.');
+      if (!findJournal('radio')) say('Static, then — faintly — a gamelan broadcast from 1963, playing five notes over and over. It fades.');
       break;
     case 'chair': say('A chair with a batik cloth draped over it, as if its owner stepped out for one minute, sixty years ago.'); break;
-    case 'rug': say('A woven rug, red as a warning. Nothing under it but floorboards and old rain stains.'); break;
+    case 'rug': if (!findJournal('rug')) say('A woven rug, red as a warning. Nothing under it but floorboards and old rain stains.'); break;
   }
   S.selected = null;
   refreshObjective();
@@ -2128,7 +2201,7 @@ function examineItem(item) {
 
 function startGame() {
   const keepMuted = AudioSys.muted;
-  S = freshState(); S.mode = 'play'; AudioSys.muted = keepMuted;
+  S = freshState(); S.mode = 'play'; S.tutorial = 14; AudioSys.muted = keepMuted;
   CAM.yaw = 0.10; CAM.pitch = -0.03;
   say(S.narration); refreshObjective();
 }
@@ -2149,6 +2222,7 @@ function doButtonInner(id) {
   }
   if (id === 'newgame') { confirmAction = 'newgame'; AudioSys.click(); return; }
   if (id === 'help') { S.overlay = 'help'; return; }
+  if (id === 'casefile') { S.overlay = S.overlay === 'casefile' ? null : 'casefile'; AudioSys.click(); return; }
   if (id === 'close') { S.overlay = null; AudioSys.click();
     if (S.pendingStory) { showStory(S.pendingStory[0], S.pendingStory[1]); S.pendingStory = null; }
     return; }
@@ -2259,7 +2333,8 @@ canvas.addEventListener('pointermove', e => {
     const dx = e.clientX - drag.cx, dy = e.clientY - drag.cy;
     if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 9) drag.moved = true;
     if (drag.moved && !S.overlay && !S.story) {
-      CAM.yaw = Math.max(-0.92, Math.min(0.92, CAM.yaw + dx * 0.0036));
+      CAM.yaw = Math.max(-0.92, Math.min(0.92, CAM.yaw - dx * 0.0036)); // grab-the-world: drag right, scene follows
+      if (S.tutorial > 2.5) S.tutorial = 2.5;
       CAM.pitch = Math.max(-0.42, Math.min(0.34, CAM.pitch - dy * 0.0032));
       S.hover = null;
     }
@@ -2303,6 +2378,7 @@ addEventListener('keydown', e => {
   if (S.mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { doButton(saveCache ? 'continue' : 'start'); return; }
   if (S.mode !== 'play') return;
   if (e.key === 'h' || e.key === 'H') doButton('hint');
+  else if (e.key === 'c' || e.key === 'C') doButton('casefile');
   else if (e.key === 'm' || e.key === 'M') doButton('sound');
   else if (S.overlay === 'keypad') {
     if (/^[0-9]$/.test(e.key)) doButton('key:' + e.key);
@@ -2325,6 +2401,15 @@ addEventListener('keydown', e => {
 function drawHoverGlow() {
   const targets = [];
   if (S.hover && S.mode === 'play' && !S.overlay && !S.story) targets.push(S.hover);
+  // guide pulse: first target of a fresh run, and wherever a level-2+ hint points
+  if (S.mode === 'play' && !S.overlay && !S.story && !S.hover) {
+    const step = currentStep();
+    if (step === 0 || S.hintLevel >= 2) {
+      const gid = ['painting','niche','drawer','lamp','note','clock','clock','safe','padlock','keypad','door'][step];
+      const gp = pickList.find(x => x.id === gid);
+      if (gp) { const c = project3D(gp.c); if (c) targets.push({ id: gid, label: gp.label, x: c.x, y: c.y }); }
+    }
+  }
   if (S.shotGlow && S.shotGlow.length) {
     for (const id of S.shotGlow) {
       const p = pickList.find(x => x.id === id);
@@ -2393,9 +2478,9 @@ function drawSaveFlash() {
   if (S.mode !== 'play' || performance.now() > saveFlashUntil) return;
   const a = Math.min(1, (saveFlashUntil - performance.now()) / 400);
   ctx.save(); ctx.globalAlpha = a;
-  ctx.fillStyle = 'rgba(20,12,4,0.85)'; rr(1132, 12, 132, 38, 10); ctx.fill();
-  ctx.strokeStyle = 'rgba(81,224,122,0.8)'; ctx.lineWidth = 1.6; rr(1132, 12, 132, 38, 10); ctx.stroke();
-  text('Saved ✓', 1198, 32, 15, '#a8e6b8', 'center', undefined, 'bold');
+  ctx.fillStyle = 'rgba(20,12,4,0.85)'; rr(1132, 58, 132, 38, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(81,224,122,0.8)'; ctx.lineWidth = 1.6; rr(1132, 58, 132, 38, 10); ctx.stroke();
+  text('Saved ✓', 1198, 78, 15, '#a8e6b8', 'center', undefined, 'bold');
   ctx.restore();
 }
 
@@ -2418,6 +2503,7 @@ function frame(ts) {
       if (ts - lastAutoSaveAt > 5000) { lastAutoSaveAt = ts; saveGame(false); }
     }
     if (S.keypadShake > 0) S.keypadShake = Math.max(0, S.keypadShake - dt * 2.2);
+    if (S.tutorial > 0) S.tutorial = Math.max(0, S.tutorial - dt);
     const f2 = S.flags, an = S.anim, k = Math.min(1, Math.min(rawDt, 0.12) * 3.4);
     an.paint += ((f2.paintingMoved ? 1 : 0) - an.paint) * k;
     an.drawer += ((f2.drawerOpen ? 1 : 0) - an.drawer) * k;
@@ -2453,6 +2539,14 @@ function frame(ts) {
   S.buttons = [];
   drawRoom();
   drawHoverGlow();
+  if (S.mode === 'play' && S.tutorial > 0 && !S.overlay && !S.story) {
+    const a = Math.min(1, S.tutorial / 1.2);
+    ctx.save(); ctx.globalAlpha = a;
+    ctx.fillStyle = 'rgba(16,9,3,0.82)'; rr(290, 14, 700, 46, 23); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,215,106,0.85)'; ctx.lineWidth = 1.8; rr(290, 14, 700, 46, 23); ctx.stroke();
+    text('◀  DRAG to look around  ▶    ·    TAP objects to interact', 640, 38, 18, '#ffe9b8', 'center', undefined, 'bold');
+    ctx.restore();
+  }
   drawNarration();
   drawInventory();
   if (S.mode === 'title') drawTitle();
@@ -2463,12 +2557,14 @@ function frame(ts) {
   else if (S.overlay === 'photo') drawPhotoOverlay();
   else if (S.overlay === 'note') drawNoteOverlay();
   else if (S.overlay === 'help') drawHelpOverlay();
+  else if (S.overlay === 'casefile') drawCaseFileOverlay();
   if (S.mode === 'ending') drawEnding();
   drawStory();
   drawConfirm();
   drawFx();
   drawSaveFlash();
   drawButton(16, 12, 96, 38, 'lang', LANG === 'id' ? 'ID | EN' : 'EN | ID', 'rgba(58,44,28,0.92)', 15);
+  if (S.mode === 'play') drawButton(1104, 12, 160, 38, 'casefile', 'CASE FILE', 'rgba(58,44,28,0.92)', 15);
   if (view.rot) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.font = 'bold ' + Math.round(15 * view.dpr) + 'px Georgia, serif';
@@ -2492,7 +2588,7 @@ function stageShot(name) {
   if (name === 'cover') {
     S.mode = 'title'; f.lampLit = true;
     CAM.yaw = 0.0; CAM.pitch = -0.06;
-    S.inventory = ['rustyKey', 'photo', 'matchbox', 'brassKey'];
+    S.inventory = [];
     S.narration = 'Rain hammers the roof of the old losmen. The door of Room 13 is locked — keypad, chain and padlock. The wall clock has thirteen numbers.';
     S.objective = 'Search the room. Something is hiding in plain sight.';
   } else if (name === 'room') {
@@ -2503,7 +2599,8 @@ function stageShot(name) {
     S.elapsed = 187;
     S.narration = 'Lamplight floods Room 13. Writing floats backwards in the mirror, the safe has no handle, and the clock is waiting for 7:13.';
     S.objective = 'The clock wants the time from the photo.';
-    S.shotGlow = ['safe', 'clock', 'mirror'];
+    S.shotGlow = ['clock', 'mirror']; S.journal = ['calendar', 'radio'];
+    S.overlay = 'casefile';
   } else if (name === 'keypad') {
     midGame();
     CAM.yaw = 0.24; CAM.pitch = -0.04;
@@ -2554,6 +2651,7 @@ function autotest() {
   doHotspot('keypad'); '1963'.split('').forEach(d => doButton('key:' + d)); doButton('key:ENTER');
   check('keypad done', S.flags.keypadDone);
   doHotspot('door'); check('door ending', S.mode === 'ending' && S.ending.kind === 'door');
+  check('journal pages', (() => { const before = (S.journal||[]).length; doHotspot('calendar'); doHotspot('rug'); return S.journal.length === before + 2; })());
   log.push('score=' + S.score);
   // window ending path
   startGame();
