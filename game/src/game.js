@@ -8,7 +8,9 @@
    Living atmosphere: lightning + thunder, rain on glass, flickering lamp,
    dust motes, animated painting/drawer/chain/door, particles, story cards.
    Custom WebGL engine + procedural canvas textures; UI/panels in Canvas 2D;
-   all sound generated with WebAudio. No assets, fully offline. */
+   all sound generated with WebAudio. No assets, fully offline.
+   Autosave: progress is saved to localStorage on every meaningful change;
+   the title screen offers CONTINUE when a save exists. */
 
 const W = 1280, H = 720;
 const canvas = document.getElementById('game');
@@ -65,6 +67,14 @@ const TR_ID = {
  "2 ENDINGS": "2 AKHIRAN",
  "1 ROOM": "1 KAMAR",
  "▶  START ESCAPE": "▶  MULAI KABUR",
+ "▶  CONTINUE": "▶  LANJUTKAN",
+ "NEW GAME": "MULAI BARU",
+ "AUTOSAVE": "SIMPAN OTOMATIS",
+ "Saved ✓": "Tersimpan ✓",
+ "Start over?": "Mulai dari awal?",
+ "Your saved progress in Room 13 will be erased.": "Progres tersimpanmu di Kamar 13 akan dihapus.",
+ "YES, ERASE": "YA, HAPUS",
+ "CANCEL": "BATAL",
  "HOW TO PLAY": "CARA MAIN",
  "by Nusa Creative Network": "oleh Nusa Creative Network",
  "OBJECTIVE": "TUJUAN",
@@ -279,6 +289,8 @@ function tr(s) {
     const nm = ITEMS[k].name;
     if (s.startsWith(nm + ' — ')) return tr(nm) + ' — ' + tr(s.slice(nm.length + 3));
   }
+  if ((m = s.match(/^Locks opened (\d\/3) · Time (.+)$/)))
+    return 'Gembok terbuka ' + m[1] + ' · Waktu ' + m[2];
   if (s.includes('Old Coin')) return s.replace('Old Coin', 'Koin Kuno');
   return s;
 }
@@ -328,6 +340,90 @@ function freshState() {
   };
 }
 let S = freshState();
+
+/* ---------- save game: autosave to localStorage, CONTINUE on title ----------
+   Shot/autotest modes never read or write the save, so entry screenshots
+   and the autotest stay clean. All storage access is try/catch-guarded for
+   sandboxed contexts where localStorage may throw. */
+const SAVE_KEY = 'kamar13-save-v1';
+const SAVE_DISABLED = /[?&](shot|autotest)=/.test(location.search);
+let saveCache = null;          // parsed save data, or null when no save
+let saveFlashUntil = 0;        // performance.now() deadline for "Saved ✓"
+let confirmAction = null;      // 'newgame' | 'restart' while confirm dialog is up
+let lastAutoSaveAt = 0;
+
+function saveHasProgress() {
+  return S.inventory.length > 0 || S.hintsUsed > 0 ||
+    Object.values(S.flags).some(v => v === true || (typeof v === 'number' && v > 0));
+}
+function saveGame(flash) {
+  if (SAVE_DISABLED || S.mode !== 'play') return;
+  if (!saveHasProgress()) return;   // a fresh run writes nothing until it matters
+  const data = {
+    v: 1, savedAt: Date.now(),
+    flags: S.flags, inventory: S.inventory.slice(),
+    elapsed: S.elapsed, hintsUsed: S.hintsUsed, hintLevel: S.hintLevel,
+    clockH: S.clockH, clockM: S.clockM,
+    dial: S.dial, dialSlots: S.dialSlots.slice(), gamelanSeq: S.gamelanSeq.slice(),
+    knocks: S.knocks || 0,
+    narration: S.narration, objective: S.objective,
+    lang: LANG, muted: AudioSys.muted,
+    cam: { yaw: CAM.yaw, pitch: CAM.pitch },
+  };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { return; }
+  saveCache = data;
+  if (flash !== false) saveFlashUntil = performance.now() + 1600;
+}
+function loadSave() {
+  if (SAVE_DISABLED) { saveCache = null; return null; }
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    const data = raw ? JSON.parse(raw) : null;
+    saveCache = (data && data.v === 1 && data.flags && Array.isArray(data.inventory)) ? data : null;
+  } catch (e) { saveCache = null; }
+  return saveCache;
+}
+function clearSave() {
+  saveCache = null;
+  if (SAVE_DISABLED) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+function patchSaveSettings() {
+  // language/sound toggled on the title screen still belong in the save
+  if (SAVE_DISABLED || !saveCache || S.mode === 'play') return;
+  saveCache.lang = LANG; saveCache.muted = AudioSys.muted;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveCache)); } catch (e) {}
+}
+function restoreSave(data) {
+  const keepMuted = typeof data.muted === 'boolean' ? data.muted : AudioSys.muted;
+  S = freshState(); S.mode = 'play';
+  Object.assign(S.flags, data.flags);
+  S.inventory = data.inventory.filter(i => ITEMS[i]);
+  S.elapsed = data.elapsed || 0;
+  S.hintsUsed = data.hintsUsed || 0;
+  S.clockH = data.clockH || 12; S.clockM = data.clockM || 0;
+  S.dial = data.dial || 0; S.dialSlots = Array.isArray(data.dialSlots) ? data.dialSlots.slice() : [];
+  S.gamelanSeq = Array.isArray(data.gamelanSeq) ? data.gamelanSeq.slice() : [];
+  S.knocks = data.knocks || 0;
+  S.narration = data.narration || S.narration;
+  if (data.cam) { CAM.yaw = data.cam.yaw; CAM.pitch = data.cam.pitch; }
+  // snap animations to the restored state instead of replaying them
+  S.anim.paint = S.flags.paintingMoved ? 1 : 0;
+  S.anim.drawer = S.flags.drawerOpen ? 1 : 0;
+  S.anim.bars = S.flags.barsPried > 0 ? 1 : 0;
+  S.anim.chainFall = 1; S.anim.doorOpen = 0; S.anim.dialDisp = S.dial;
+  AudioSys.muted = keepMuted;
+  if (!new URLSearchParams(location.search).get('lang') && (data.lang === 'id' || data.lang === 'en')) {
+    LANG = data.lang; document.documentElement.lang = LANG;
+  }
+  refreshObjective();
+  S.hintLevel = data.hintLevel || 0;
+  say(S.narration);
+}
+function saveLocksOpened(data) {
+  const f = data.flags;
+  return [f.keypadDone, f.chainOff, f.safeOpen].filter(Boolean).length;
+}
 
 function has(item) { return S.inventory.includes(item); }
 function give(item) {
@@ -1465,7 +1561,7 @@ function drawTitle() {
   text('The Last Guesthouse — a one-room escape. Three locks. One clue in plain sight.', 640, 234, 19, '#ffe9b8', 'center');
   ctx.restore();
   // feature chips
-  const chips = ['3D ROOM', '3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', 'ID/EN'];
+  const chips = ['3D ROOM', '3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', 'AUTOSAVE', 'ID/EN'];
   let totalW = 0; const widths = chips.map(c => { ctx.font = 'bold 14px Georgia, serif'; const w = ctx.measureText(tr(c)).width + 30; totalW += w + 12; return w; });
   let cx = 640 - (totalW - 12) / 2;
   chips.forEach((c, i) => {
@@ -1474,8 +1570,16 @@ function drawTitle() {
     text(c, cx + widths[i] / 2, 272, 14, '#ffe9b8', 'center', undefined, 'bold');
     cx += widths[i] + 12;
   });
-  drawButton(500, 308, 280, 56, 'start', '▶  START ESCAPE', '#7a4a16', 21);
-  drawButton(545, 378, 190, 40, 'help', 'HOW TO PLAY', '#3a2c1c', 15);
+  if (saveCache) {
+    drawButton(470, 300, 340, 56, 'continue', '▶  CONTINUE', '#7a4a16', 22);
+    text('Locks opened ' + saveLocksOpened(saveCache) + '/3 · Time ' + fmtTime(saveCache.elapsed || 0),
+      640, 372, 15, '#ffe9b8', 'center', undefined, 'bold');
+    drawButton(400, 388, 220, 42, 'newgame', 'NEW GAME', '#4a2020', 16);
+    drawButton(660, 388, 220, 42, 'help', 'HOW TO PLAY', '#3a2c1c', 16);
+  } else {
+    drawButton(500, 308, 280, 56, 'start', '▶  START ESCAPE', '#7a4a16', 21);
+    drawButton(545, 378, 190, 40, 'help', 'HOW TO PLAY', '#3a2c1c', 15);
+  }
   text('Drag to look around · tap objects to interact', 640, 442, 15.5, '#ffe9b8', 'center', undefined, 'bold');
   text('by Nusa Creative Network', 640, 468, 13.5, 'rgba(255,233,184,0.8)', 'center');
 }
@@ -1747,11 +1851,12 @@ function finishEnding(kind) {
       : 'The last bar bends with a scream of iron. You slip through the window into the rain, down the wet tiles, and away into the dark street. Room 13 keeps its secrets — and most of your score.',
   };
   S.mode = 'ending'; S.overlay = null;
+  clearSave();   // escaped: next start is a fresh room
   AudioSys.sting(); if (kind === 'door') { AudioSys.creak(); burst(1120, 260, '#ffd76a', 34); }
   say(S.ending.story);
 }
 
-function doHotspot(id) {
+function doHotspotInner(id) {
   const f = S.flags;
   AudioSys.init();
   if (id.startsWith('pot')) {
@@ -1890,6 +1995,8 @@ function doHotspot(id) {
   refreshObjective();
 }
 
+function doHotspot(id) { doHotspotInner(id); saveGame(); }
+
 function examineItem(item) {
   if (item === 'photo') {
     if (!S.flags.photoSeen) S.pendingStory = ['SARI & BIMO, 1963',
@@ -1899,6 +2006,7 @@ function examineItem(item) {
   else if (item === 'note') S.overlay = 'note';
   else say(ITEMS[item].name + ' — ' + ITEMS[item].desc);
   refreshObjective();
+  saveGame();
 }
 
 function startGame() {
@@ -1908,9 +2016,21 @@ function startGame() {
   say(S.narration); refreshObjective();
 }
 
-function doButton(id) {
+function doButtonInner(id) {
   AudioSys.init();
+  if (id === 'confirm:no') { confirmAction = null; AudioSys.click(); return; }
+  if (id === 'confirm:yes') {
+    const act = confirmAction; confirmAction = null;
+    clearSave(); startGame(); AudioSys.knock(); return;
+  }
+  if (confirmAction) return;   // modal: ignore everything else
   if (id === 'start') { startGame(); AudioSys.knock(); return; }
+  if (id === 'continue') {
+    const data = saveCache || loadSave();
+    if (data) { restoreSave(data); AudioSys.knock(); }
+    return;
+  }
+  if (id === 'newgame') { confirmAction = 'newgame'; AudioSys.click(); return; }
   if (id === 'help') { S.overlay = 'help'; return; }
   if (id === 'close') { S.overlay = null; AudioSys.click();
     if (S.pendingStory) { showStory(S.pendingStory[0], S.pendingStory[1]); S.pendingStory = null; }
@@ -1920,7 +2040,7 @@ function doButton(id) {
   if (id === 'sound') { AudioSys.toggleMute(); return; }
   if (id === 'lang') { LANG = LANG === 'id' ? 'en' : 'id'; document.documentElement.lang = LANG; AudioSys.click(); return; }
   if (S.mode !== 'play') return;
-  if (id === 'restart') { startGame(); return; }
+  if (id === 'restart') { confirmAction = 'restart'; AudioSys.click(); return; }
   if (id === 'hint') {
     const step = currentStep();
     S.hintLevel = Math.min(3, S.hintLevel + 1); S.hintsUsed++;
@@ -1990,6 +2110,12 @@ function doButton(id) {
   }
 }
 
+function doButton(id) {
+  doButtonInner(id);
+  if (id === 'lang' || id === 'sound') patchSaveSettings();
+  saveGame();
+}
+
 /* ================= INPUT ================= */
 function toLogical(e) {
   const rect = canvas.getBoundingClientRect();
@@ -2056,7 +2182,8 @@ addEventListener('keydown', e => {
     if (e.key === 'ArrowUp') { CAM.pitch = Math.min(0.34, CAM.pitch + 0.06); return; }
     if (e.key === 'ArrowDown') { CAM.pitch = Math.max(-0.42, CAM.pitch - 0.06); return; }
   }
-  if (S.mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { doButton('start'); return; }
+  if (confirmAction && e.key === 'Escape') { doButton('confirm:no'); return; }
+  if (S.mode === 'title' && (e.key === 'Enter' || e.key === ' ')) { doButton(saveCache ? 'continue' : 'start'); return; }
   if (S.mode !== 'play') return;
   if (e.key === 'h' || e.key === 'H') doButton('hint');
   else if (e.key === 'm' || e.key === 'M') doButton('sound');
@@ -2136,6 +2263,25 @@ function drawFx() {
   }
 }
 
+function drawConfirm() {
+  if (!confirmAction) return;
+  ctx.fillStyle = 'rgba(5,3,1,0.62)'; ctx.fillRect(0, 0, W, 520);
+  panel(440, 190, 400, 196, 'Start over?');
+  wrapText('Your saved progress in Room 13 will be erased.', 640 - 150, 246, 300, 23, 16.5, '#f0e2c4');
+  drawButton(480, 312, 150, 46, 'confirm:yes', 'YES, ERASE', '#7a2a2a', 16);
+  drawButton(650, 312, 150, 46, 'confirm:no', 'CANCEL', '#3a2c1c', 16);
+}
+
+function drawSaveFlash() {
+  if (S.mode !== 'play' || performance.now() > saveFlashUntil) return;
+  const a = Math.min(1, (saveFlashUntil - performance.now()) / 400);
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(20,12,4,0.85)'; rr(1132, 12, 132, 38, 10); ctx.fill();
+  ctx.strokeStyle = 'rgba(81,224,122,0.8)'; ctx.lineWidth = 1.6; rr(1132, 12, 132, 38, 10); ctx.stroke();
+  text('Saved ✓', 1198, 32, 15, '#a8e6b8', 'center', undefined, 'bold');
+  ctx.restore();
+}
+
 function drawStory() {
   if (!S.story) return;
   ctx.fillStyle = 'rgba(5,3,1,0.55)'; ctx.fillRect(0, 0, W, 520);
@@ -2150,7 +2296,10 @@ function frame(ts) {
   const dt = Math.min(0.05, rawDt); lastTs = ts;
   if (!S.freeze) {
     S.t += dt;
-    if (S.mode === 'play') S.elapsed += dt;
+    if (S.mode === 'play') {
+      S.elapsed += dt;
+      if (ts - lastAutoSaveAt > 5000) { lastAutoSaveAt = ts; saveGame(false); }
+    }
     if (S.keypadShake > 0) S.keypadShake = Math.max(0, S.keypadShake - dt * 2.2);
     const f2 = S.flags, an = S.anim, k = Math.min(1, Math.min(rawDt, 0.12) * 3.4);
     an.paint += ((f2.paintingMoved ? 1 : 0) - an.paint) * k;
@@ -2197,7 +2346,9 @@ function frame(ts) {
   else if (S.overlay === 'help') drawHelpOverlay();
   if (S.mode === 'ending') drawEnding();
   drawStory();
+  drawConfirm();
   drawFx();
+  drawSaveFlash();
   drawButton(16, 12, 96, 38, 'lang', LANG === 'id' ? 'ID | EN' : 'EN | ID', 'rgba(58,44,28,0.92)', 15);
   if (view.rot) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2297,6 +2448,11 @@ function autotest() {
 }
 
 const params = new URLSearchParams(location.search);
+loadSave();
+if (saveCache && !params.get('lang')) {
+  if (saveCache.lang === 'id' || saveCache.lang === 'en') LANG = saveCache.lang;
+  if (typeof saveCache.muted === 'boolean') AudioSys.muted = saveCache.muted;
+}
 document.documentElement.lang = LANG;
 if (params.get('shot')) stageShot(params.get('shot'));
 if (params.get('autotest')) autotest();
