@@ -70,6 +70,7 @@ const TR_ID = {
  "▶  CONTINUE": "▶  LANJUTKAN",
  "NEW GAME": "MULAI BARU",
  "AUTOSAVE": "SIMPAN OTOMATIS",
+ "HORROR AUDIO": "AUDIO HOROR",
  "Saved ✓": "Tersimpan ✓",
  "Start over?": "Mulai dari awal?",
  "Your saved progress in Room 13 will be erased.": "Progres tersimpanmu di Kamar 13 akan dihapus.",
@@ -334,7 +335,7 @@ function freshState() {
     objective: 'Search the room. Something here is hiding in plain sight.',
     ending: null, score: 0,
     hover: null, shotGlow: [], freeze: false,
-    anim: { paint: 0, drawer: 0, chainFall: 1, doorOpen: 0, bars: 0, dialDisp: 0, clockSpin: 0 },
+    anim: { paint: 0, drawer: 0, chainFall: 1, doorOpen: 0, bars: 0, dialDisp: 0, clockSpin: 0, kentongan: 0 },
     particles: [], flyers: [], ripples: [], shake: 0,
     flash: 0, nextBolt: 5 + Math.random() * 6, story: null, pendingStory: null, lastClick: { x: 640, y: 300 },
   };
@@ -450,6 +451,8 @@ function setObjective(text) { S.objective = text; }
 /* ---------- audio: all generated, no assets ---------- */
 const AudioSys = {
   ctx: null, muted: false, rainGain: null,
+  horrorGain: null, horrorLevel: 0, knockCount: 0,
+  nextEventAt: 0, nextBeatAt: 0,
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     try {
@@ -467,7 +470,99 @@ const AudioSys = {
       this.rainGain = this.ctx.createGain(); this.rainGain.gain.value = this.muted ? 0 : 0.07;
       src.connect(filt).connect(this.rainGain).connect(this.ctx.destination);
       src.start();
+      this.buildHorrorBed(buf);
     } catch (e) { /* audio is optional */ }
+  },
+  /* Horror ambience bed, all generated: detuned low drone with slow
+     breathing LFO + distant wind swells through a wandering bandpass.
+     Sits under the rain and SFX; tick() fades it by game mode and
+     sprinkles distant creaks, whisper-noise and far gamelan tolls. */
+  buildHorrorBed(noiseBuf) {
+    const ctx = this.ctx;
+    this.horrorGain = ctx.createGain();
+    this.horrorGain.gain.value = 0;
+    this.horrorGain.connect(ctx.destination);
+    const droneGain = ctx.createGain(); droneGain.gain.value = 0.5;
+    const droneFilt = ctx.createBiquadFilter();
+    droneFilt.type = 'lowpass'; droneFilt.frequency.value = 220;
+    droneGain.connect(droneFilt).connect(this.horrorGain);
+    [[55, 'sine', 0.16], [55.7, 'sine', 0.13], [82.4, 'triangle', 0.045], [110.3, 'sine', 0.05]]
+      .forEach(([f, type, v]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = type; o.frequency.value = f; g.gain.value = v;
+        o.connect(g).connect(droneGain); o.start();
+      });
+    const breathe = ctx.createOscillator(), breatheDepth = ctx.createGain();
+    breathe.frequency.value = 0.07; breatheDepth.gain.value = 0.22;
+    breathe.connect(breatheDepth).connect(droneGain.gain); breathe.start();
+    // wind: same noise, bandpass wandering slowly, gain swelling
+    const wind = ctx.createBufferSource(); wind.buffer = noiseBuf; wind.loop = true;
+    wind.playbackRate.value = 0.5;
+    const windFilt = ctx.createBiquadFilter();
+    windFilt.type = 'bandpass'; windFilt.frequency.value = 420; windFilt.Q.value = 2.2;
+    const windGain = ctx.createGain(); windGain.gain.value = 0.05;
+    wind.connect(windFilt).connect(windGain).connect(this.horrorGain);
+    wind.start();
+    const wander = ctx.createOscillator(), wanderDepth = ctx.createGain();
+    wander.frequency.value = 0.045; wanderDepth.gain.value = 190;
+    wander.connect(wanderDepth).connect(windFilt.frequency); wander.start();
+    const swell = ctx.createOscillator(), swellDepth = ctx.createGain();
+    swell.frequency.value = 0.06; swellDepth.gain.value = 0.035;
+    swell.connect(swellDepth).connect(windGain.gain); swell.start();
+    this.nextEventAt = ctx.currentTime + 7 + Math.random() * 8;
+  },
+  /* Called every frame: fade the bed by mode (title quiet, play full,
+     ending calm), fire sparse distant events, and a soft heartbeat
+     once two locks are open and the door is close. */
+  tick(mode, locksOpen) {
+    if (!this.ctx || !this.horrorGain) return;
+    const target = this.muted ? 0 : mode === 'play' ? 0.16 : mode === 'ending' ? 0.035 : 0.055;
+    if (target !== this.horrorTarget) {
+      this.horrorTarget = target;
+      if (!this.muted) this.horrorLevel = target;
+      const t = this.ctx.currentTime;
+      this.horrorGain.gain.cancelScheduledValues(t);
+      this.horrorGain.gain.setTargetAtTime(target, t, 1.4);
+    }
+    if (this.muted || mode !== 'play') return;
+    const now = this.ctx.currentTime;
+    if (now >= this.nextEventAt) {
+      this.nextEventAt = now + 9 + Math.random() * 14;
+      const roll = Math.random();
+      if (roll < 0.42) this.distantCreak();
+      else if (roll < 0.72) this.whisper();
+      else this.farToll();
+    }
+    if (locksOpen >= 2 && now >= this.nextBeatAt) {
+      this.nextBeatAt = now + (locksOpen >= 3 ? 0.85 : 1.15);
+      this.tone(58, 0.16, 'sine', 0.10, 44);
+      setTimeout(() => this.tone(52, 0.13, 'sine', 0.07, 42), 190);
+    }
+  },
+  distantCreak() { this.tone(310 + Math.random() * 160, 1.1, 'sawtooth', 0.008, 150); },
+  whisper() {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime, dur = 1.6;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len);
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 6;
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.linearRampToValueAtTime(1500, t + dur * 0.5);
+    f.frequency.linearRampToValueAtTime(700, t + dur);
+    const g = this.ctx.createGain(); g.gain.value = 0.016;
+    src.connect(f).connect(g).connect(this.ctx.destination); src.start(t);
+  },
+  farToll() { const base = [196, 220, 262][Math.floor(Math.random() * 3)];
+    [1, 2.76, 5.4].forEach((m, k) => this.tone(base * m, 3.2 - k, 'sine', 0.020 / (k + 1))); },
+  duck() {
+    if (!this.ctx || !this.horrorGain || this.muted) return;
+    const t = this.ctx.currentTime;
+    this.horrorGain.gain.cancelScheduledValues(t);
+    this.horrorGain.gain.setTargetAtTime(this.horrorLevel * 0.35, t, 0.08);
+    this.horrorGain.gain.setTargetAtTime(this.horrorLevel, t + 0.7, 0.9);
   },
   tone(freq, dur, type, vol, slideTo) {
     if (!this.ctx || this.muted) return;
@@ -493,7 +588,21 @@ const AudioSys = {
   },
   click() { this.noiseBurst(0.05, 2400, 0.10); },
   beep(ok) { this.tone(ok ? 1180 : 220, ok ? 0.12 : 0.22, 'square', 0.045); },
-  knock() { this.tone(190, 0.16, 'sine', 0.30, 90); this.noiseBurst(0.06, 700, 0.16); },        // kentongan
+  /* Kentongan: hollow bamboo slit-drum strike — pitched resonant
+     partials with a fast pitch drop, a woody noise click, and a low
+     body thump. Every strike varies a little; distant=true is the
+     corridor answering back, softer and lower. */
+  knock(distant) {
+    this.knockCount++;
+    if (!this.ctx || this.muted) return;
+    const base = (distant ? 470 : 660) * (0.94 + Math.random() * 0.12);
+    const vol = distant ? 0.10 : 0.26;
+    [[1, 1, 0.42], [2.42, 0.45, 0.22], [3.91, 0.22, 0.12], [5.63, 0.10, 0.07]]
+      .forEach(([m, v, dur]) => this.tone(base * m, dur, 'sine', vol * v, base * m * 0.92));
+    this.tone(base * 0.5, 0.20, 'triangle', vol * 0.55, base * 0.34);
+    this.noiseBurst(0.035, 1900, vol * 0.5);
+    this.noiseBurst(0.07, 640, vol * 0.35);
+  },
   gamelan(i) { const base = [523, 587, 659, 784, 880][i] || 523;                               // bonang pot
     [1, 2.76, 5.4, 8.9].forEach((m, k) => this.tone(base * m, 2.0 - k * 0.4, 'sine', 0.15 / (k + 1)));
     this.noiseBurst(0.05, 3200, 0.05); },
@@ -501,14 +610,20 @@ const AudioSys = {
   creak() { this.tone(140, 0.7, 'sawtooth', 0.030, 62); this.tone(96, 0.7, 'triangle', 0.05, 58); },
   clunk() { this.tone(150, 0.22, 'sine', 0.34, 62); this.noiseBurst(0.10, 900, 0.20); },
   ratchet() { this.noiseBurst(0.03, 2900, 0.09); },
-  sting() { [392, 523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, 1.6, 'triangle', 0.11), i * 170));
+  sting() { this.duck(); [392, 523, 659, 784].forEach((f, i) => setTimeout(() => this.tone(f, 1.6, 'triangle', 0.11), i * 170));
     setTimeout(() => this.tone(131, 2.2, 'sine', 0.16), 120); },
-  unlock() { this.noiseBurst(0.08, 1600, 0.18); setTimeout(() => this.tone(880, 0.25, 'sine', 0.10), 90); },
-  thunder() { this.noiseBurst(2.4, 90, 0.30); setTimeout(() => this.noiseBurst(1.4, 140, 0.16), 260); },
+  unlock() { this.duck(); this.noiseBurst(0.08, 1600, 0.18); setTimeout(() => this.tone(880, 0.25, 'sine', 0.10), 90); },
+  thunder() { this.duck(); this.noiseBurst(2.4, 90, 0.30); setTimeout(() => this.noiseBurst(1.4, 140, 0.16), 260); },
   pickup() { this.tone(740, 0.10, 'triangle', 0.10, 990); },
   toggleMute() {
     this.muted = !this.muted;
     if (this.rainGain) this.rainGain.gain.value = this.muted ? 0 : 0.07;
+    if (this.horrorGain && this.ctx) {
+      const t = this.ctx.currentTime;
+      this.horrorTarget = this.muted ? 0 : this.horrorLevel;
+      this.horrorGain.gain.cancelScheduledValues(t);
+      this.horrorGain.gain.setTargetAtTime(this.horrorTarget, t, 0.25);
+    }
     return this.muted;
   },
 };
@@ -1127,9 +1242,10 @@ const GL3 = (() => {
       box(fx, fy, -2.26, 0.3, 0.24, 0.03, 'brass');
       plane(fx, fy, -2.24, 0.24, 0.18, 'painting');
     });
+    const kSwing = Math.sin(S.t * 17) * 0.045 * (A2.kentongan || 0);
     box(1.92, 2.35, -2.2, 0.018, 0.62, 0.018, 'dark');
-    cyl(1.92, 1.72, -2.2, 0.085, 0.66, 'wood', 'y');
-    box(1.92, 1.72, -2.11, 0.035, 0.44, 0.02, 'dark');
+    cyl(1.92 + kSwing, 1.72, -2.2, 0.085, 0.66, 'wood', 'y');
+    box(1.92 + kSwing, 1.72, -2.11, 0.035, 0.44, 0.02, 'dark');
     pick('kentongan', 1.92, 1.72, -2.16, 0.3, 0.85, 0.26);
     /* ---- door (right, back wall) ---- */
     const dx = 2.52, hinge = 2.0, openA = -A2.doorOpen * 1.85;
@@ -1561,7 +1677,7 @@ function drawTitle() {
   text('The Last Guesthouse — a one-room escape. Three locks. One clue in plain sight.', 640, 234, 19, '#ffe9b8', 'center');
   ctx.restore();
   // feature chips
-  const chips = ['3D ROOM', '3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', 'AUTOSAVE', 'ID/EN'];
+  const chips = ['3D ROOM', '3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', 'AUTOSAVE', 'HORROR AUDIO', 'ID/EN'];
   let totalW = 0; const widths = chips.map(c => { ctx.font = 'bold 14px Georgia, serif'; const w = ctx.measureText(tr(c)).width + 30; totalW += w + 12; return w; });
   let cx = 640 - (totalW - 12) / 2;
   chips.forEach((c, i) => {
@@ -1963,8 +2079,9 @@ function doHotspotInner(id) {
       break;
     case 'kentongan':
       AudioSys.knock();
+      S.anim.kentongan = 1;
       S.knocks = (S.knocks || 0) + 1;
-      if (S.knocks === 3) { setTimeout(() => AudioSys.knock(), 700); say('You knock the kentongan three times. From somewhere down the corridor… something knocks back. Once.'); }
+      if (S.knocks === 3) { setTimeout(() => AudioSys.knock(true), 700); say('You knock the kentongan three times. From somewhere down the corridor… something knocks back. Once.'); }
       else say('The kentongan drum booms softly. In the old days it warned the village. Tonight it warns only you.');
       break;
     case 'window':
@@ -2312,6 +2429,8 @@ function frame(ts) {
     if (dd > 20) dd -= 40; if (dd < -20) dd += 40;
     an.dialDisp = (an.dialDisp + dd * Math.min(1, dt * 9) + 40) % 40;
     if (an.clockSpin > 0) an.clockSpin = Math.max(0, an.clockSpin - dt * 0.55);
+    if (an.kentongan > 0) an.kentongan = Math.max(0, an.kentongan - dt * 1.6);
+    AudioSys.tick(S.mode, (f2.safeOpen ? 1 : 0) + (f2.chainOff ? 1 : 0) + (f2.keypadDone ? 1 : 0));
     // lightning + thunder
     if (S.t > S.nextBolt) {
       S.flash = 1; S.nextBolt = S.t + 6 + Math.random() * 9;
@@ -2447,6 +2566,7 @@ function autotest() {
   S = freshState(); // leave a clean title screen behind
 }
 
+window.__kamar13Audio = AudioSys;   // test hook: ambience + kentongan state
 const params = new URLSearchParams(location.search);
 loadSave();
 if (saveCache && !params.get('lang')) {
