@@ -17,6 +17,8 @@ Everything is drawn in Canvas 2D and every sound (rain, kentongan drum, gamelan 
 - **2 endings**: out the front door (best) or pry the barred window with the crowbar and slip into the rain (faster, lower score).
 - **Bonus puzzle**: play the bonang rain-song (5-3-4-1-2) for a 1963 coin; a keris pusaka waits in the safe.
 - **3-level hint system** (nudge → direction → answer), objective tracker, timer, score screen, restart.
+- **Bilingual EN/ID**: full Indonesian translation (UI, narration, items, hints, endings) via the in-game `EN | ID` toggle or `?lang=id`; English is the default.
+- **Phone-friendly**: on a portrait phone the scene auto-rotates to fill the screen (rotate the phone for landscape); tap targets stay large and correctly mapped.
 - 20+ clickable hotspots with hover glow and labels: barred rain window, bed, painting, clock, mirror, 1963 calendar, kentongan, desk, lamp, teapot, radio, bonang, safe, door.
 
 ## How to play
