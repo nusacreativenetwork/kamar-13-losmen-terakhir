@@ -16,6 +16,7 @@ A compact custom **WebGL engine** renders the room in real time with procedural 
 - **Always-visible inventory** (9 items: rusty key, old photo, matchbox, burnt note, dial handle, brass key, crowbar, keris pusaka, old coin) with icons, names, select-and-use and double-click examine.
 - **2 endings**: out the front door (best) or pry the barred window with the crowbar and slip into the rain (faster, lower score).
 - **Bonus puzzle**: play the bonang rain-song (5-3-4-1-2) for a 1963 coin; a keris pusaka waits in the safe.
+- **Autosave + CONTINUE**: progress (puzzle flags, inventory, locks, hints, timer, language, sound) is saved to `localStorage` on every meaningful change with a "Saved ✓" indicator; the title screen offers **CONTINUE** with a locks/time summary next to **NEW GAME** (overwrite asks first), restart asks before erasing, and escaping clears the save for a fresh room.
 - **3-level hint system** (nudge → direction → answer), objective tracker, timer, score screen, restart.
 - **Bilingual EN/ID**: full Indonesian translation (UI, narration, items, hints, endings) via the in-game `EN | ID` toggle or `?lang=id`; English is the default.
 - **Phone-friendly**: on a portrait phone the scene auto-rotates to fill the screen (rotate the phone for landscape); drag to look around, tap targets stay large and correctly mapped via 3D raycast picking.
