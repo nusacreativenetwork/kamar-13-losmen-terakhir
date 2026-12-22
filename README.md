@@ -4,9 +4,9 @@
 
 # KAMAR 13 — Losmen Terakhir
 
-**The Last Guesthouse.** A point-and-click escape room in **one frame**: a single old Indonesian losmen room, rain on the roof, a wall clock with **thirteen numbers** ticking toward 13:00 — and a door held shut by **three locks**.
+**The Last Guesthouse.** A **first-person 3D escape room** in **one room**: stand inside a single old Indonesian losmen room, **drag to look around**, tap the furniture, rain hammering the window, a wall clock with **thirteen numbers** ticking toward 13:00 — and a door held shut by **three locks**.
 
-Everything is drawn in Canvas 2D and every sound (rain, kentongan drum, gamelan bonang, lock clicks) is generated with WebAudio. No assets, no network, fully offline.
+A compact custom **WebGL engine** renders the room in real time with procedural canvas textures (batik, teak, the volcano painting, the 13-number clock face), warm flickering lamplight against cool moonlit rain, lightning flashes with thunder, dust motes and animated painting/drawer/chain/door. UI and close-up panels are Canvas 2D; every sound (rain, thunder, kentongan drum, gamelan bonang, lock clunks) is generated with WebAudio. No assets, no network, fully offline.
 
 ## The room
 
@@ -18,12 +18,13 @@ Everything is drawn in Canvas 2D and every sound (rain, kentongan drum, gamelan 
 - **Bonus puzzle**: play the bonang rain-song (5-3-4-1-2) for a 1963 coin; a keris pusaka waits in the safe.
 - **3-level hint system** (nudge → direction → answer), objective tracker, timer, score screen, restart.
 - **Bilingual EN/ID**: full Indonesian translation (UI, narration, items, hints, endings) via the in-game `EN | ID` toggle or `?lang=id`; English is the default.
-- **Phone-friendly**: on a portrait phone the scene auto-rotates to fill the screen (rotate the phone for landscape); tap targets stay large and correctly mapped.
-- 20+ clickable hotspots with hover glow and labels: barred rain window, bed, painting, clock, mirror, 1963 calendar, kentongan, desk, lamp, teapot, radio, bonang, safe, door.
+- **Phone-friendly**: on a portrait phone the scene auto-rotates to fill the screen (rotate the phone for landscape); drag to look around, tap targets stay large and correctly mapped via 3D raycast picking.
+- 20+ tappable 3D objects with hover glow and labels: barred rain window, bed, crooked painting, clock, mirror, 1963 calendar, kentongan, desk, lamp, teapot, radio, bonang, safe, chained door.
+- **Story cards** at key moments (the old photo, the rain song, 7:13, the keris pusaka) and an ending screen with score breakdown and rank title (Master of Room 13 … Rain Runner).
 
 ## How to play
 
-Click anything in the room to examine it. Found items land in the inventory bar at the bottom — click an item, then a hotspot, to use it (or just click the hotspot and the right item is used automatically). Click an item twice to examine it closely. Keys: `H` hint, `M` mute, `Esc` close, digits on the keypad, arrows on the dial and clock.
+Drag to look around the room; tap anything to examine it. Found items land in the inventory bar at the bottom — click an item, then a hotspot, to use it (or just click the hotspot and the right item is used automatically). Click an item twice to examine it closely. Keys: `H` hint, `M` mute, `Esc` close, digits on the keypad, arrows on the dial and clock.
 
 ## Run it
 
