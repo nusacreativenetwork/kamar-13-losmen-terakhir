@@ -4,7 +4,13 @@
 
 # KAMAR 13 — Losmen Terakhir
 
+![KAMAR 13 — Losmen Terakhir: one room, three locks, no way back](screenshots/1-cover.jpg)
+
 **ONE ROOM. THREE LOCKS. NO WAY BACK.** 13 numbers on the clock. One way out before 13:00.
+
+| The room | Door keypad | Rotary-dial safe |
+|---|---|---|
+| ![First-person 3D room: 13-number clock, mirror writing, chained door](screenshots/2-room.jpg) | ![Door keypad close-up: four digits, a year written backwards](screenshots/3-keypad.jpg) | ![Rotary-dial safe close-up: hour, room, her age](screenshots/4-safe.jpg) |
 
 **The Last Guesthouse** is a **first-person 3D escape room** in **one room**: stand inside a single old Indonesian losmen room, **drag to look around**, tap the furniture, rain hammering the window, a wall clock with **thirteen numbers** ticking toward 13:00 — and a door held shut by **three locks**.
 
