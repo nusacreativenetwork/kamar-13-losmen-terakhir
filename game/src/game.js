@@ -10,16 +10,252 @@ const W = 1280, H = 720;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const statusEl = document.getElementById('status');
-let view = { s: 1, ox: 0, oy: 0 };
+let view = { s: 1, ox: 0, oy: 0, rot: false, dpr: 1 };
 
 function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.floor(innerWidth * dpr);
   canvas.height = Math.floor(innerHeight * dpr);
-  const s = Math.min(canvas.width / W, canvas.height / H);
-  view = { s, ox: (canvas.width - W * s) / 2, oy: (canvas.height - H * s) / 2 };
+  // Phone portrait: rotate the landscape scene 90° so it fills the screen
+  // instead of shrinking to a tiny letterbox. Rotate the phone and the
+  // viewport turns landscape, rotation switches off, still full-screen.
+  const rot = innerHeight > innerWidth && innerWidth <= 900;
+  if (rot) {
+    const s = Math.min(canvas.width / H, canvas.height / W);
+    view = { s, ox: (canvas.width - H * s) / 2, oy: (canvas.height - W * s) / 2, rot: true, dpr };
+  } else {
+    const s = Math.min(canvas.width / W, canvas.height / H);
+    view = { s, ox: (canvas.width - W * s) / 2, oy: (canvas.height - H * s) / 2, rot: false, dpr };
+  }
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 60));
+if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+resize();
+
+/* ---------- language: English default, ?lang=id or the ID|EN toggle ---------- */
+let LANG = new URLSearchParams(location.search).get('lang') === 'id' ? 'id' : 'en';
+const TR_ID = {
+ "Rusty Key": "Kunci Berkarat",
+ "A small rusty key, hidden behind the crooked painting.": "Kunci kecil berkarat, tersembunyi di balik lukisan miring.",
+ "Old Photo": "Foto Lama",
+ "Sari & Bimo, 1963. The clock behind them reads 7:13. On the back: \"She was 21. I was late.\"": "Sari & Bimo, 1963. Jam di belakang mereka menunjukkan 7:13. Di baliknya: \"Dia 21 tahun. Aku terlambat.\"",
+ "Matchbox": "Korek Api",
+ "A damp matchbox. A few matches still look usable.": "Kotak korek yang lembap. Beberapa batang masih bisa dipakai.",
+ "Burnt Note": "Catatan Terbakar",
+ "\"Bonang remembers the rain song: five, three, four, one, two. — B.\"": "\"Bonang ingat lagu hujan: lima, tiga, empat, satu, dua. — B.\"",
+ "Dial Handle": "Gagang Dial",
+ "A brass handle. It fits a rotary safe dial.": "Gagang kuningan. Pas untuk dial brankas putar.",
+ "Brass Key": "Kunci Kuningan",
+ "A heavy brass key from the safe. It must fit the padlock.": "Kunci kuningan berat dari brankas. Pasti pas untuk gemboknya.",
+ "Crowbar": "Linggis",
+ "A crowbar from under the bed. Good for prying window bars.": "Linggis dari bawah tempat tidur. Enak buat mencongkel jeruji jendela.",
+ "Keris Pusaka": "Keris Pusaka",
+ "A wavy-bladed heirloom dagger. Worth a fortune — and +150 score.": "Keris pusaka berlekuk. Harganya selangit — dan +150 skor.",
+ "Old Coin": "Koin Kuno",
+ "A 1963 coin from the bonang. +100 score.": "Koin tahun 1963 dari bonang. +100 skor.",
+ "The Last Guesthouse — a one-room escape. Three locks. One clue in plain sight.": "Kabur dari satu kamar losmen tua. Tiga gembok. Satu petunjuk di depan mata.",
+ "3 LOCKS": "3 GEMBOK",
+ "10 PUZZLES": "10 TEKA-TEKI",
+ "KEYPAD + DIAL SAFE": "KEYPAD + BRANKAS DIAL",
+ "2 ENDINGS": "2 AKHIRAN",
+ "1 ROOM": "1 KAMAR",
+ "▶  START ESCAPE": "▶  MULAI KABUR",
+ "HOW TO PLAY": "CARA MAIN",
+ "by Nusa Creative Network": "oleh Nusa Creative Network",
+ "OBJECTIVE": "TUJUAN",
+ "INVENTORY": "BARANG",
+ "LOCKS": "GEMBOK",
+ "HINT  (H)": "PETUNJUK (H)",
+ "SOUND: ON": "SUARA: NYALA",
+ "SOUND: OFF": "SUARA: MATI",
+ "RESTART": "ULANG",
+ "PADLOCK": "GEMBOK",
+ "no handle": "tanpa gagang",
+ "DOOR KEYPAD": "KEYPAD PINTU",
+ "Four digits. The mirror remembers the year…": "Empat angka. Cermin mengingat tahunnya…",
+ "ENTER ⏎": "MASUK ⏎",
+ "ROTARY-DIAL SAFE": "BRANKAS DIAL PUTAR",
+ "Hour · Room · Her age. Turn, SET, repeat ×3.": "Jam · Kamar · Umurnya. Putar, PASANG, ulangi ×3.",
+ "◀ TURN": "◀ PUTAR",
+ "TURN ▶": "PUTAR ▶",
+ "SET ✓": "PASANG ✓",
+ "OPEN": "BUKA",
+ "Wrong combination. The dial resets.": "Kombinasi salah. Dial kembali ke awal.",
+ "THE 13-NUMBER CLOCK": "JAM 13 ANGKA",
+ "Set the hands to the time in the old photo.": "Atur jarum jam ke waktu di foto lama.",
+ "HOUR −": "JAM −",
+ "HOUR +": "JAM +",
+ "WIND THE CLOCK": "PUTAR JAMNYA",
+ "THE MIRROR": "CERMIN",
+ "Written backwards, in lipstick: “1963”.": "Tertulis terbalik pakai lipstik: “1963”.",
+ "Too dark to read. You need lamplight.": "Terlalu gelap buat dibaca. Butuh cahaya lampu.",
+ "OLD PHOTO": "FOTO LAMA",
+ "Sari & Bimo — the clock reads 7:13": "Sari & Bimo — jam menunjukkan 7:13",
+ "Back: “She was 21. I was late. Room 13, 1963.”": "Belakang: “Dia 21 tahun. Aku terlambat. Kamar 13, 1963.”",
+ "BURNT NOTE": "CATATAN TERBAKAR",
+ "“Bonang remembers the rain song:": "“Bonang ingat lagu hujan:",
+ "five, three, four,": "lima, tiga, empat,",
+ "one, two.”": "satu, dua.”",
+ "•  Click anything in the room to examine it.": "•  Ketuk apa pun di kamar buat memeriksanya.",
+ "•  Found items go to your INVENTORY (bottom).": "•  Barang temuan masuk ke BARANG (bawah).",
+ "•  Click an item, then a hotspot, to use it —": "•  Ketuk barang, lalu titiknya, buat memakai —",
+ "    or just click the hotspot; the right item is used.": "    atau ketuk titiknya saja; barang tepat dipakai.",
+ "•  Click an item twice to examine it closely.": "•  Ketuk barang dua kali buat melihat dekat.",
+ "•  Three locks guard the door: keypad, padlock": "•  Tiga gembok menjaga pintu: keypad, gembok",
+ "    & chain, and a rotary-dial safe.": "    & rantai, dan brankas dial putar.",
+ "•  Stuck? Press HINT (H) — three levels, from": "•  Mentok? Tekan PETUNJUK (H) — tiga tingkat,",
+ "    a nudge to the full answer. Hints cost score.": "    dari bisikan sampai jawaban. Mengurangi skor.",
+ "•  Escape through the door for the best ending…": "•  Kabur lewat pintu buat akhiran terbaik…",
+ "    or pry the window bars and slip into the rain.": "    atau congkel jeruji jendela dan lolos ke hujan.",
+ "•  Keys: H hint · M mute · Esc close · digits on keypad.": "•  Tombol: H petunjuk · M suara · Esc tutup · angka keypad.",
+ "YOU ESCAPED — FRONT DOOR": "KAMU KABUR — PINTU DEPAN",
+ "YOU ESCAPED — THE WINDOW": "KAMU KABUR — JENDELA",
+ "Time": "Waktu",
+ "Hints used": "Petunjuk dipakai",
+ "Treasures": "Harta",
+ "SCORE": "SKOR",
+ "PLAY AGAIN": "MAIN LAGI",
+ "The keypad sighs green, the chain lies in the dust, and the teak door of Room 13 swings open. Dawn is breaking over the losmen courtyard. Behind you, the thirteen-number clock stops — one minute before 13:00.": "Keypad menyala hijau, rantai tergeletak di debu, dan pintu jati Kamar 13 terbuka. Fajar menyingsing di halaman losmen. Di belakangmu, jam tiga belas angka berhenti — semenit sebelum 13:00.",
+ "The last bar bends with a scream of iron. You slip through the window into the rain, down the wet tiles, and away into the dark street. Room 13 keeps its secrets — and most of your score.": "Jeruji terakhir bengkok dengan jeritan besi. Kamu menyelinap lewat jendela ke hujan, turun lewat genteng basah, lalu hilang ke jalan gelap. Kamar 13 menyimpan rahasianya — dan sebagian besar skormu.",
+ "Keypad lock": "Kunci keypad",
+ "Padlock & chain": "Gembok & rantai",
+ "Burnt note": "Catatan terbakar",
+ "Kerosene lamp": "Lampu minyak",
+ "Desk drawer": "Laci meja",
+ "Rotary-dial safe": "Brankas dial putar",
+ "13-number clock": "Jam 13 angka",
+ "Mirror": "Cermin",
+ "Hidden niche": "Ceruk tersembunyi",
+ "Painting": "Lukisan",
+ "Crooked painting": "Lukisan miring",
+ "Calendar · 1963": "Kalender · 1963",
+ "Kentongan drum": "Kentongan",
+ "Locked door · 13": "Pintu terkunci · 13",
+ "Barred window": "Jendela berjeruji",
+ "Under the bed": "Bawah tempat tidur",
+ "Bed": "Tempat tidur",
+ "Teapot": "Teko",
+ "Old radio": "Radio tua",
+ "Chair": "Kursi",
+ "Woven rug": "Karpet anyaman",
+ "Rain hammers the roof of the old losmen. The door of Room 13 is locked — keypad, chain and padlock. The wall clock has thirteen numbers, and it is ticking toward 13:00. Find a way out.": "Hujan menghantam atap losmen tua. Pintu Kamar 13 terkunci — keypad, rantai, dan gembok. Jam dindingnya punya tiga belas angka, berdetak menuju 13:00. Cari jalan keluar.",
+ "Search the room. Something here is hiding in plain sight.": "Geledah kamar ini. Ada sesuatu yang sembunyi di depan mata.",
+ "Search the room. Something is hiding in plain sight.": "Geledah kamar ini. Ada yang sembunyi di depan mata.",
+ "One thing in this room hangs at a wrong angle.": "Ada satu benda di kamar ini yang tergantung miring.",
+ "The painting is crooked — and paintings hide things.": "Lukisannya miring — dan lukisan suka menyembunyikan sesuatu.",
+ "Click the crooked painting to slide it aside.": "Ketuk lukisan miring itu buat menggesernya.",
+ "Take what the painting was hiding.": "Ambil yang disembunyikan lukisan.",
+ "Look in the dark niche behind the painting.": "Lihat ceruk gelap di balik lukisan.",
+ "Something small and rusty glints there.": "Ada benda kecil berkarat berkilau di sana.",
+ "Click the niche to take the Rusty Key.": "Ketuk ceruknya buat mengambil Kunci Berkarat.",
+ "Find a lock the rusty key fits.": "Cari kunci yang pas untuk kunci berkarat itu.",
+ "Small key, small lock. Look at the desk.": "Kunci kecil, gembok kecil. Lihat mejanya.",
+ "The desk drawer has a keyhole.": "Laci meja punya lubang kunci.",
+ "Click the desk drawer to unlock it with the Rusty Key.": "Ketuk laci meja buat membukanya pakai Kunci Berkarat.",
+ "Light the room. Read what the dark is hiding.": "Terangi kamar. Baca yang disembunyikan gelap.",
+ "The drawer gave you a way to make fire.": "Laci tadi memberimu cara membuat api.",
+ "A kerosene lamp sits on the desk.": "Ada lampu minyak di atas meja.",
+ "Click the lamp to light it with the matchbox.": "Ketuk lampunya buat menyalakan pakai korek api.",
+ "Read the clues: the note, the photo, the mirror.": "Baca petunjuknya: catatan, foto, cermin.",
+ "Lamplight makes paper and mirrors readable.": "Cahaya lampu bikin kertas dan cermin bisa dibaca.",
+ "Take the burnt note; examine the photo in your inventory.": "Ambil catatan terbakar; periksa foto di barang bawaanmu.",
+ "Note = bonang song. Photo = a clock at 7:13, “she was 21”. Mirror = a year.": "Catatan = lagu bonang. Foto = jam 7:13, “dia 21 tahun”. Cermin = sebuah tahun.",
+ "The clock wants the time from the photo.": "Jam itu mau waktu dari foto.",
+ "Thirteen numbers, and it is waiting for a moment.": "Tiga belas angka, dan dia menunggu satu momen.",
+ "In the photo the clock reads 7:13.": "Di foto, jam menunjukkan 7:13.",
+ "Click the clock, set 7:13, then WIND THE CLOCK.": "Ketuk jamnya, atur 7:13, lalu PUTAR JAMNYA.",
+ "Take what the clock was guarding.": "Ambil yang dijaga jam itu.",
+ "Something clicked open inside the clock case.": "Ada yang terbuka di dalam kotak jam.",
+ "A brass handle, below the pendulum.": "Gagang kuningan, di bawah pendulum.",
+ "Click the clock to take the Dial Handle.": "Ketuk jamnya buat mengambil Gagang Dial.",
+ "Open the rotary-dial safe: hour · room · her age.": "Buka brankas dial: jam · kamar · umurnya.",
+ "The safe dial needs its handle first.": "Dial brankas butuh gagangnya dulu.",
+ "Hour from the photo, this room’s number, her age.": "Jam dari foto, nomor kamar ini, umurnya.",
+ "Click the safe, then dial 7, SET, 13, SET, 21, SET, OPEN.": "Ketuk brankas, putar 7, PASANG, 13, PASANG, 21, PASANG, BUKA.",
+ "Use the brass key on the door chain.": "Pakai kunci kuningan di rantai pintu.",
+ "The safe held a heavy brass key.": "Brankas menyimpan kunci kuningan berat.",
+ "It fits the padlock on the chain.": "Pas untuk gembok di rantai.",
+ "Click the padlock & chain to unlock it.": "Ketuk gembok & rantai buat membukanya.",
+ "The keypad wants four digits — a year.": "Keypad mau empat angka — sebuah tahun.",
+ "Someone wrote a year where only a mirror could keep it.": "Seseorang menulis tahun di tempat yang cuma cermin bisa menyimpannya.",
+ "Lamplight + mirror = reversed writing. The calendar agrees.": "Cahaya lampu + cermin = tulisan terbalik. Kalendernya setuju.",
+ "Click the keypad and enter 1963.": "Ketuk keypad dan masukkan 1963.",
+ "Both door locks are open. Leave Room 13.": "Dua kunci pintu terbuka. Keluar dari Kamar 13.",
+ "Nothing holds the door now.": "Sudah tidak ada yang menahan pintu.",
+ "Turn the handle.": "Putar gagangnya.",
+ "Click the door to escape.": "Ketuk pintunya buat kabur.",
+ "Five, three, four, one, two — the rain song. Inside the last pot, something clinks: a 1963 coin. (+100)": "Lima, tiga, empat, satu, dua — lagu hujan. Di dalam pot terakhir, ada yang berdenting: koin 1963. (+100)",
+ "The bonang hums softly. The rain song is sung.": "Bonang berdengung pelan. Lagu hujan sudah dinyanyikan.",
+ "The crooked painting slides aside with a scrape. Behind it: a dark niche — and a rusty key, hidden in plain sight all along.": "Lukisan miring bergeser dengan bunyi gesekan. Di baliknya: ceruk gelap — dan kunci berkarat, sembunyi di depan mata selama ini.",
+ "A volcano over rice terraces, painted in 1963. It hangs straight now. Mostly.": "Gunung berapi di atas sawah terasering, dilukis tahun 1963. Sekarang tergantung lurus. Hampir.",
+ "Taken: Rusty Key. Small, cold, and recently hidden. What does it open?": "Diambil: Kunci Berkarat. Kecil, dingin, baru disembunyikan. Buat membuka apa ya?",
+ "The niche is empty now, except for dust shaped like a key.": "Ceruknya sekarang kosong, cuma ada debu berbentuk kunci.",
+ "The drawer holds old receipts and a smell of cloves. Nothing more.": "Laci berisi kuitansi lama dan bau cengkeh. Tidak ada lagi.",
+ "The rusty key turns. Inside the drawer: an old photo and a matchbox. The photo begs a closer look (click it twice in your inventory).": "Kunci berkarat berputar. Di dalam laci: foto lama dan korek api. Fotonya minta dilihat dekat (ketuk dua kali di barang bawaan).",
+ "Locked. A small keyhole — a small key must exist somewhere in this room.": "Terkunci. Lubang kunci kecil — pasti ada kunci kecil di suatu tempat di kamar ini.",
+ "The kerosene lamp burns steady and gold. Shadows retreat to the corners.": "Lampu minyak menyala stabil keemasan. Bayangan mundur ke sudut-sudut.",
+ "A match flares; the lamp catches. Warm light floods Room 13 — and writing appears in the mirror, backwards.": "Korek menyala; lampu menangkap api. Cahaya hangat membanjiri Kamar 13 — dan tulisan muncul di cermin, terbalik.",
+ "A kerosene lamp, full and ready. You need matches to light it.": "Lampu minyak, penuh dan siap. Kamu butuh korek buat menyalakannya.",
+ "A scorched scrap of paper. Too dark to read.": "Secarik kertas hangus. Terlalu gelap buat dibaca.",
+ "Taken: Burnt Note. “Bonang remembers the rain song…”": "Diambil: Catatan Terbakar. “Bonang ingat lagu hujan…”",
+ "Taken: Dial Handle — brass, heavy, made for a rotary safe dial.": "Diambil: Gagang Dial — kuningan, berat, dibuat untuk dial brankas putar.",
+ "The clock rests at 7:13, its compartment open and empty. It has done its work.": "Jam berhenti di 7:13, kompartemennya terbuka dan kosong. Tugasnya selesai.",
+ "The safe stands open and empty. It kept its secrets well.": "Brankas terbuka dan kosong. Rahasianya terjaga baik.",
+ "The brass handle clicks into the dial. Hour · room · her age.": "Gagang kuningan terpasang di dial. Jam · kamar · umurnya.",
+ "A rotary-dial safe — but its dial handle is missing. Something in this room is keeping it.": "Brankas dial putar — tapi gagang dialnya hilang. Ada sesuatu di kamar ini yang menyimpannya.",
+ "The brass key turns with a deep clunk. The chain slithers to the floor. One lock remains: the keypad.": "Kunci kuningan berputar dengan bunyi berat. Rantai meluncur ke lantai. Satu kunci tersisa: keypad.",
+ "A heavy padlock and chain. The keyhole is brass-sized and stubborn.": "Gembok dan rantai berat. Lubang kuncinya seukuran kuningan dan keras kepala.",
+ "The keypad glows green. This lock is beaten.": "Keypad menyala hijau. Kunci ini sudah kalah.",
+ "In the lamplight, reversed writing floats on the glass: “1963”, and below it, “S + B”.": "Di cahaya lampu, tulisan terbalik melayang di kaca: “1963”, dan di bawahnya, “S + B”.",
+ "Your reflection, pale in the dark. Something is written on the glass — you need light.": "Bayanganmu, pucat dalam gelap. Ada tulisan di kaca — kamu butuh cahaya.",
+ "A 1963 calendar, frozen in December. The 13th is circled in red, again and again, until the paper tore.": "Kalender 1963, membeku di bulan Desember. Tanggal 13 dilingkari merah, berkali-kali, sampai kertasnya robek.",
+ "You knock the kentongan three times. From somewhere down the corridor… something knocks back. Once.": "Kamu mengetuk kentongan tiga kali. Dari suatu tempat di koridor… ada yang mengetuk balik. Sekali.",
+ "The kentongan drum booms softly. In the old days it warned the village. Tonight it warns only you.": "Kentongan berbunyi pelan. Dulu dia memperingatkan kampung. Malam ini dia cuma memperingatkan kamu.",
+ "The crowbar bites; one iron bar bends with a groan. Once more should do it — but the door is the better escape.": "Linggis menggigit; satu jeruji besi bengkok mengerang. Sekali lagi cukup — tapi pintu adalah jalan kabur yang lebih baik.",
+ "The bars give way. Rain and night air rush in. Click the window again to climb out — or finish the door for the best ending.": "Jerujinya menyerah. Hujan dan udara malam masuk. Ketuk jendela lagi buat memanjat keluar — atau selesaikan pintu buat akhiran terbaik.",
+ "Rain, rooftops, a volcano in the dark — and four iron bars between you and freedom. You need a prying tool.": "Hujan, atap-atap, gunung berapi dalam gelap — dan empat jeruji besi antara kamu dan kebebasan. Kamu butuh alat congkel.",
+ "Taken: Crowbar, from the dust under the bed. Window bars fear this thing.": "Diambil: Linggis, dari debu bawah tempat tidur. Jeruji jendela takut benda ini.",
+ "Dust, a lost sandal, and darkness. Nothing else under the bed.": "Debu, sandal hilang, dan kegelapan. Tidak ada lagi di bawah tempat tidur.",
+ "A teak bed with a batik blanket. Someone slept here in 1963 and never really left. The pillow hides only dust.": "Tempat tidur jati dengan selimut batik. Seseorang tidur di sini tahun 1963 dan tidak pernah benar-benar pergi. Bantalnya cuma menyembunyikan debu.",
+ "The enamel teapot is still warm. Someone made tea here recently. Someone… or something.": "Teko enamelnya masih hangat. Seseorang baru saja membuat teh di sini. Seseorang… atau sesuatu.",
+ "A cold enamel teapot and one cup.": "Teko enamel dingin dan satu cangkir.",
+ "Static, then — faintly — a gamelan broadcast from 1963, playing five notes over and over. It fades.": "Suara statis, lalu — samar-samar — siaran gamelan dari 1963, memainkan lima nada berulang-ulang. Lalu hilang.",
+ "A chair with a batik cloth draped over it, as if its owner stepped out for one minute, sixty years ago.": "Kursi dengan kain batik tersampir, seolah pemiliknya keluar sebentar, enam puluh tahun lalu.",
+ "A woven rug, red as a warning. Nothing under it but floorboards and old rain stains.": "Karpet anyaman, merah seperti peringatan. Di bawahnya cuma papan lantai dan bekas hujan lama.",
+ "Wrong code. The keypad blinks red. A year, written backwards…": "Kode salah. Keypad berkedip merah. Sebuah tahun, tertulis terbalik…",
+ "7 · 13 · 21 — hour, room, her age. The safe door swings open on a brass key and a wavy keris. Click the safe to take them.": "7 · 13 · 21 — jam, kamar, umurnya. Pintu brankas terbuka, isinya kunci kuningan dan keris berlekuk. Ketuk brankas buat mengambilnya.",
+ "The safe refuses. Hour · room · her age — check the photo again.": "Brankas menolak. Jam · kamar · umurnya — cek fotonya lagi.",
+ "7:13. The clock chimes thirteen soft notes — and a compartment clicks open below the pendulum. Something brass glints inside.": "7:13. Jam berdentang tiga belas nada lembut — dan kompartemen terbuka di bawah pendulum. Ada benda kuningan berkilau di dalam."
+};
+function tr(s) {
+  if (LANG !== 'id' || typeof s !== 'string') return s;
+  if (TR_ID[s]) return TR_ID[s];
+  let m;
+  if ((m = s.match(/^Hint (\d\/3) — (.+)$/))) return 'Petunjuk ' + m[1] + ' — ' + tr(m[2]);
+  if ((m = s.match(/^Set: (.+)$/))) return 'Pasang: ' + m[1];
+  if ((m = s.match(/^TIME {2}(.+)$/))) return 'WAKTU  ' + m[1];
+  if ((m = s.match(/^hints used: (\d+)$/))) return 'petunjuk dipakai: ' + m[1];
+  if ((m = s.match(/^using: (.+) — click a hotspot$/))) return 'memakai: ' + tr(m[1]) + ' — ketuk titiknya';
+  if ((m = s.match(/^Bonang pot (\d) rings out, bronze and rain-warm\. The note remembers a song…$/)))
+    return 'Pot bonang ' + m[1] + ' berbunyi, perunggu hangat kena hujan. Catatan itu mengingat sebuah lagu…';
+  if ((m = s.match(/^From the safe you take: (.+)\.$/)))
+    return 'Dari brankas kamu mengambil: ' + m[1].split(' and ').map(x => tr(x)).join(' dan ') + '.';
+  if ((m = s.match(/^Locked fast by (.+)\. The number 13 watches from its brass plate\.$/)))
+    return 'Terkunci rapat oleh ' + m[1].split(' and ').map(x => tr(x) === x ? ({'the padlock & chain':'gembok & rantai','the keypad':'keypad'}[x] || x) : tr(x)).join(' dan ') + '. Angka 13 mengawasi dari plat kuningannya.';
+  if (s.startsWith('1-9-6-3. The keypad sighs green. '))
+    return '1-9-6-3. Keypad menyala hijau. ' + (s.includes('door is free') ? 'Pintunya bebas — buka!' : 'Sekarang cuma gembok & rantai yang menahan pintu.');
+  if ((m = s.match(/^The clock ticks, unimpressed\. (.+) is not the moment it remembers\.$/)))
+    return 'Jam berdetak, tidak terkesan. ' + m[1] + ' bukan momen yang dia ingat.';
+  if ((m = s.match(/^(.+) selected\. Click a hotspot to use it, or click it again to examine\.$/)))
+    return tr(m[1]) + ' dipilih. Ketuk titiknya buat memakai, atau ketuk lagi buat memeriksa.';
+  for (const k in ITEMS) {
+    const nm = ITEMS[k].name;
+    if (s.startsWith(nm + ' — ')) return tr(nm) + ' — ' + tr(s.slice(nm.length + 3));
+  }
+  if (s.includes('Old Coin')) return s.replace('Old Coin', 'Koin Kuno');
+  return s;
+}
 
 /* ---------- deterministic rng (stable scene texture / rain) ---------- */
 let _seed = 1313;
@@ -66,7 +302,7 @@ let S = freshState();
 
 function has(item) { return S.inventory.includes(item); }
 function give(item) { if (!has(item)) S.inventory.push(item); }
-function say(text) { S.narration = text; statusEl.textContent = text; }
+function say(text) { S.narration = text; statusEl.textContent = tr(text); }
 function setObjective(text) { S.objective = text; }
 
 /* ---------- audio: all generated, no assets ---------- */
@@ -142,12 +378,14 @@ function grad(x, y, w, h, stops, vertical) {
   return g;
 }
 function text(str, x, y, size, color, align, font, weight) {
+  str = tr(str);
   ctx.fillStyle = color;
   ctx.font = (weight || '') + ' ' + size + 'px ' + (font || 'Georgia, "Times New Roman", serif');
   ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(str, x, y);
 }
 function wrapText(str, x, y, maxW, lineH, size, color, font) {
+  str = tr(str);
   ctx.font = size + 'px ' + (font || 'Georgia, "Times New Roman", serif');
   ctx.fillStyle = color; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   const words = str.split(' '); let line = '', yy = y;
@@ -910,7 +1148,8 @@ function drawInventory() {
     ctx.lineWidth = S.selected === item && item ? 3 : 1.6; rr(x, y, w, h, 9); ctx.stroke();
     if (item) {
       drawItemIcon(item, x + w / 2, y + 32, 1.05);
-      text(ITEMS[item].name, x + w / 2, y + 66, 11, '#f0e2c4', 'center', undefined, 'bold');
+      const nm = tr(ITEMS[item].name);
+      text(nm, x + w / 2, y + 66, nm.length > 13 ? 9.5 : 11, '#f0e2c4', 'center', undefined, 'bold');
       S.buttons.push({ x, y, w, h, id: 'item:' + item });
     }
   }
@@ -963,7 +1202,7 @@ function drawTitle() {
   ctx.restore();
   // feature chips
   const chips = ['3 LOCKS', '10 PUZZLES', 'KEYPAD + DIAL SAFE', '2 ENDINGS', '1 ROOM'];
-  let totalW = 0; const widths = chips.map(c => { ctx.font = 'bold 14px Georgia, serif'; const w = ctx.measureText(c).width + 30; totalW += w + 12; return w; });
+  let totalW = 0; const widths = chips.map(c => { ctx.font = 'bold 14px Georgia, serif'; const w = ctx.measureText(tr(c)).width + 30; totalW += w + 12; return w; });
   let cx = 640 - (totalW - 12) / 2;
   chips.forEach((c, i) => {
     ctx.fillStyle = 'rgba(20,12,4,0.72)'; rr(cx, 256, widths[i], 30, 15); ctx.fill();
@@ -1414,6 +1653,7 @@ function doButton(id) {
   if (id === 'close') { S.overlay = null; AudioSys.click(); return; }
   if (id === 'again') { const m = AudioSys.muted; S = freshState(); AudioSys.muted = m; return; }
   if (id === 'sound') { AudioSys.toggleMute(); return; }
+  if (id === 'lang') { LANG = LANG === 'id' ? 'en' : 'id'; document.documentElement.lang = LANG; AudioSys.click(); return; }
   if (S.mode !== 'play') return;
   if (id === 'restart') { startGame(); return; }
   if (id === 'hint') {
@@ -1486,6 +1726,7 @@ function toLogical(e) {
   const rect = canvas.getBoundingClientRect();
   const px = (e.clientX - rect.left) * (canvas.width / rect.width);
   const py = (e.clientY - rect.top) * (canvas.height / rect.height);
+  if (view.rot) return { x: (py - view.oy) / view.s, y: H - (px - view.ox) / view.s };
   return { x: (px - view.ox) / view.s, y: (py - view.oy) / view.s };
 }
 function hitButton(p) {
@@ -1569,7 +1810,8 @@ function frame(ts) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#120b06'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(view.s, 0, 0, view.s, view.ox, view.oy);
+  if (view.rot) ctx.setTransform(0, view.s, -view.s, 0, view.ox + view.s * H, view.oy);
+  else ctx.setTransform(view.s, 0, 0, view.s, view.ox, view.oy);
   S.buttons = [];
   drawRoom();
   drawHoverGlow();
@@ -1584,6 +1826,15 @@ function frame(ts) {
   else if (S.overlay === 'note') drawNoteOverlay();
   else if (S.overlay === 'help') drawHelpOverlay();
   if (S.mode === 'ending') drawEnding();
+  drawButton(16, 12, 96, 38, 'lang', LANG === 'id' ? 'ID | EN' : 'EN | ID', 'rgba(58,44,28,0.92)', 15);
+  if (view.rot) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = 'bold ' + Math.round(15 * view.dpr) + 'px Georgia, serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,233,184,0.9)';
+    ctx.fillText(LANG === 'id' ? '⟳ Putar HP biar layar penuh' : '⟳ Rotate phone for full screen',
+      canvas.width / 2, canvas.height - 22 * view.dpr);
+  }
   requestAnimationFrame(frame);
 }
 
@@ -1659,12 +1910,14 @@ function autotest() {
   doHotspot('underbed'); check('crowbar', has('crowbar'));
   doHotspot('window'); doHotspot('window'); check('bars pried', S.flags.barsPried === 2);
   doHotspot('window'); check('window ending', S.mode === 'ending' && S.ending.kind === 'window');
+  if (LANG === 'id') check('indonesian ui', tr('Rusty Key') === 'Kunci Berkarat' && tr('HINT  (H)') === 'PETUNJUK (H)');
   const result = 'AUTOTEST ' + (log.some(l => l.startsWith('FAIL')) ? 'FAIL' : 'PASS') + ' | ' + log.join(' | ');
   statusEl.textContent = result; document.title = result;
   S = freshState(); // leave a clean title screen behind
 }
 
 const params = new URLSearchParams(location.search);
+document.documentElement.lang = LANG;
 if (params.get('shot')) stageShot(params.get('shot'));
 if (params.get('autotest')) autotest();
 requestAnimationFrame(frame);
